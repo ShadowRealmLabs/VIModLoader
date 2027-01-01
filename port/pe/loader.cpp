@@ -193,9 +193,16 @@ const char* load_problem(const char* module) {
     for (int i = 0; i < g_outcome_count; i++) if (!strcasecmp(g_outcomes[i].module, module)) return g_outcomes[i].problem;
     return nullptr;
 }
+// A live switch would leave callbacks or a script runner behind.
+static bool restart_only(const char* name) {
+    return !strcasecmp(name, "Homestead.dll") || !strcasecmp(name, "Homestead.asi")
+        || !strcasecmp(name, "vise-luau.asi") || !strcasecmp(name, "vise-luau.dll")
+        || !strcasecmp(name, "vise_core.dll");
+}
 const char* reload_mod(const char* module, bool* changed) {
     char name[kVfsName];
     *changed = false;
+    if (restart_only(module)) return "restart the game to replace this mod";
     if (snprintf(name, sizeof name, "%s%s", kModsFolder, module) >= static_cast<int>(sizeof name)) return "its name is too long";
     const int i = loaded_as(module);
     if (i >= 0 && !g_images[i].base) return "it could not be loaded before. Restart the game";
@@ -221,6 +228,7 @@ const char* reload_mod(const char* module, bool* changed) {
     return problem;
 }
 const char* unload_mod(const char* module) {
+    if (restart_only(module)) return "restart the game to turn this mod off";
     const int i = loaded_as(module);
     if (i < 0) return "only the mods in the mods folder can be turned off now";
     if (!g_images[i].base || g_out[i]) return "";
