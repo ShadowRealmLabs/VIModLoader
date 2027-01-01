@@ -1,6 +1,7 @@
 #include "mod_list.h"
 
 #include <stdio.h>
+#include <strings.h>
 #include <string.h>
 
 namespace vp {
@@ -55,7 +56,20 @@ bool mods_flip(ModList* list, int i) {
     list->mod[i].on = !list->mod[i].on;
     return true;
 }
-bool mods_can_now(const ListedMod& m) { return m.is_on && m.modules[0] && (m.on || !m.out); }
+// A live switch would leave callbacks or a script runner behind.
+static bool restart_only(const char* name) {
+    return !strcasecmp(name, "Homestead.dll") || !strcasecmp(name, "Homestead.asi")
+        || !strcasecmp(name, "vise-luau.asi") || !strcasecmp(name, "vise-luau.dll")
+        || !strcasecmp(name, "vise_core.dll");
+}
+bool mods_can_now(const ListedMod& m) {
+    if (!m.is_on || !m.modules[0] || (!m.on && m.out)) return false;
+    size_t offset = 0;
+    char name[kModName];
+    while (mods_module(m, &offset, name))
+        if (restart_only(name)) return false;
+    return true;
+}
 bool mods_module(const ListedMod& m, size_t* at, char (&out)[kModName]) {
     Cut rest = {m.modules + *at, m.modules + strlen(m.modules)};
     if (rest.at >= rest.end) return false;
