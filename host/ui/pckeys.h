@@ -11,7 +11,8 @@ struct PcKey {
     const char* name;
     const char* shown;
 };
-const PcKey& pckey(int i);
+const PcKey& pckey_default(int i);
+PcKey pckey(int i);
 int pckey_index(uint32_t vk);
 
 struct PcKeysFrame {
