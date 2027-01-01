@@ -3,8 +3,8 @@
 
 namespace manage {
 
-enum class Verb { Look, On, Off, Install, Delete, Reset, Stop };
-struct Order { Verb verb = Verb::Look; uint32_t id = 0; bool replace = false; };
+enum class Verb { Look, On, Off, Install, Delete, Reset, Stop, Keys };
+struct Order { Verb verb = Verb::Look; uint32_t id = 0; bool replace = false; std::string before = {}, after = {}; };
 const char* verb_name(Verb v);
 bool read_order(const char* text, size_t size, Order* out);
 
@@ -18,6 +18,7 @@ struct Operation {
 };
 struct Board {
     std::vector<Row> mods, usb;
+    std::string keys;
     int drives = 0;
     uint64_t free = 0;
     bool ready = false;
