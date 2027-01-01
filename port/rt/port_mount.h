@@ -6,6 +6,7 @@ extern "C" void free(void*);
 #include "host_api.h"
 #include "outside.h"
 #include "vfs.h"
+#include "keymap_store.h"
 #include "vfs_disk.h"
 
 extern "C" {
@@ -20,6 +21,7 @@ static bool vp_port_mount(const void* saves, unsigned long saves_size) {
     free(probe);
     vp::vfs_mount(vp_bundle_at[0], static_cast<size_t>(vp_bundle_at[1] - vp_bundle_at[0]));
     if (saves) vp::vfs_mount(saves, saves_size);
+    if (!vp::restore_keymap()) vp::host_log("[keys] Invalid PadKeys.dat, using defaults");
     vp::tick_set_stack_source([](size_t n) { return malloc(n); });
     return true;
 }
