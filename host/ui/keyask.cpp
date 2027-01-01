@@ -37,7 +37,7 @@ bool is_key(uint32_t vk) {
 }
 int slot_of(uint32_t button) {
     for (int i = 0; i < kPcKeyCount; i++)
-        if (pckey(i).button == button) return i;
+        if (pckey_default(i).button == button) return i;
     return -1;
 }
 bool steady(uint32_t vk) { return g_frames[vk] >= kSteady; }
