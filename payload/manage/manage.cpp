@@ -19,6 +19,7 @@
 #include "../convert/store.h"
 #include "../screen/screen_serve.h"
 #include "board.h"
+#include "profile.h"
 #include "ingame.h"
 #include "install.h"
 #include "saved.h"
@@ -134,8 +135,10 @@ void publish() {
     };
     for (const Unit& u : g->mods) mods.push_back({u, u.kind == Kind::Archive ? have(u) : ""});
     for (const Unit& u : g->on_usb) usb.push_back({u, have(u)});
+    const auto keys = keys_read(g->saves);
     const uint64_t free = room();
     std::lock_guard<std::mutex> hold(g->lock);
+    g->board.keys = keys;
     g->board.mods = std::move(mods), g->board.usb = std::move(usb);
     g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true;
     changed();
@@ -195,6 +198,10 @@ Why install(const Unit& u, bool replace, std::string* what) {
 }
 
 Why obey(const Order& order, std::string* what) {
+    if (order.verb == Verb::Keys) return with_mods(false, [&]() -> Why {
+        if (keys_read(g->saves) != order.before) return "changed";
+        return keys_write(g->saves, order.after) ? nullptr : "savekeys";
+    });
     look_at_mods();
     const Unit* const found = find(order.id);
     if (!found) return "gone";
@@ -247,7 +254,13 @@ void run() {
         const bool usb = drives_now() != g->drives_seen, mods = stamp_now() != g->stamp;
         if (usb) look_at_usb();
         if (mods || usb) look_at_mods();
-        if (mods || usb) publish();
+        bool changed_keys;
+        const auto keys = keys_read(g->saves);
+        {
+            std::lock_guard<std::mutex> hold(g->lock);
+            changed_keys = keys != g->board.keys;
+        }
+        if (mods || usb || changed_keys) publish();
     }
 }
 
@@ -299,7 +312,10 @@ bool start_worker() {
 Why accept(const Order& order) {
     if (order.verb == Verb::Stop) { g->meter.stop = true; return nullptr; }
     if (g->has_order) return order.verb == Verb::Look ? nullptr : "working";
-    if (order.verb != Verb::Look) {
+    if (order.verb == Verb::Keys) {
+        if (busy()) return "busy";
+        g->board.op = {g->board.op.number + 1, verb_name(order.verb), "Controls", 0, "run", "", ""};
+    } else if (order.verb != Verb::Look) {
         const Row* const row = g->board.find(order.id);
         if (!row) return "gone";
         if (busy()) return "busy";
