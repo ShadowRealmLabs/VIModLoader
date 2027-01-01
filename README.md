@@ -322,7 +322,11 @@ Walking also ends most emotes.
 
 ### Mods made for a keyboard
 
-Choose **Controls** on the launcher page before opening the game. In the game's mods page, press **Triangle** for the same shortcuts. Both editors share one global profile for F1 through F12, Insert and Home. If two keys need the same button, they trade places. H stays on Touchpad + Options. Mods that read the pad directly keep their own controls.
+Select **Mod keys** on an installed code mod in the launcher or highlight it on the in-game mods page and press **Triangle**. Both editors save a profile for that installation. Use **Controls** in the launcher or **R1** on the mods page to change the global Touchpad defaults for F1–F12, Insert and Home. Touchpad + Options still sends H by default.
+
+An asterisk marks a key the mod requested or queried. The list also includes optional inputs that a mod might ignore. Pad rows remap controller reads for this mod. **Auto** leaves a key with the loader's normal translation. **Unbound** suppresses that input for this mod. Selecting an occupied button swaps the assignments in the same group. Use **L2 / R2** for pages in game. Resetting a mod restores inheritance and leaves other profiles alone.
+
+Profiles cover loader-routed keyboard callbacks, virtual key polling and supported controller reads. Scripts inside a shared runtime can share a single profile. Private game inputs and internal shortcuts are outside the editor. Ambiguous module names cannot be routed individually. See [profile format and limitations](tests/remapping/README.md).
 
 In the launcher, select a row to cycle its button or choose **Clear** to unbind it. In the game, use Up and Down to pick a key, Left and Right to change it, Square to clear and Triangle to restore all defaults. Cross saves, Circle discards unsaved changes. The table below shows the defaults.
 

@@ -1,3 +1,4 @@
+#include "mod_input.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -125,7 +126,7 @@ void block_input(uint32_t what) {
     ::blockGameInput(what);
 }
 void block_key(int) {}
-int key_down(int vk) { return vk > 0 && vk < 256 && host_key(static_cast<uint32_t>(vk)) & 0x8000 ? 1 : 0; }
+VP_MS int key_down(int vk) { return vk > 0 && vk < 256 && mapped_key(__builtin_return_address(0),static_cast<uint32_t>(vk),false) & 0x8000 ? 1 : 0; }
 void block_pad(uint32_t buttons) { hide_pad(buttons); }
 int pad_kind() { return 2; }
 
@@ -220,7 +221,7 @@ const Row kRows[] = {
     VP_ROW_AS("uiDrawTextOutline", text_outline), VP_ROW_AS("uiPushTransform", no_turn), VP_ROW_AS("uiPopTransform", no_turn_end), VP_ROW_AS("uiPushClip", clip),
     VP_ROW_AS("uiPopClip", ui::clip_end), VP_ROW_AS("uiCreateTexture", texture), VP_ROW_AS("uiFreeTexture", texture_free), VP_ROW_AS("uiDrawImage", image),
     VP_ROW_AS("uiDrawImageEx", image_ex), VP_ROW_AS("uiMeasureText", text_width), VP_ROW_AS("uiLoadFont", load_font), VP_ROW_AS("uiGetOverlaySize", overlay_size),
-    VP_ROW_AS("uiOverlayWindow", overlay_window), VP_ROW_AS("uiBlockGameInput", block_input), VP_ROW_AS("uiBlockGameKey", block_key), VP_ROW_AS("uiKeyDown", key_down),
+    VP_ROW_AS("uiOverlayWindow", overlay_window), VP_ROW_AS("uiBlockGameInput", block_input), VP_ROW_AS("uiBlockGameKey", block_key), VP_ROW_MS("uiKeyDown", key_down),
     VP_ROW_AS("uiBlockGamePad", block_pad), VP_ROW_MS("uiGetPadState", pad_state), VP_ROW_AS("uiGetPadKind", pad_kind), VP_ROW_AS("uiMenuRegister", menu_register),
     VP_ROW_AS("uiMenuOpen", menu_open), VP_ROW_AS("uiMenuClose", menu_close), VP_ROW_AS("uiMenuState", menu_state), VP_ROW_AS("uiScreenOwner", screen_owner),
     VP_ROW_AS("uiMenuNotice", menu_notice), VP_ROW_AS("uiLayer", layer), VP_ROW_AS("uiLayerName", layer_name), VP_ROW_AS("uiDefaultKey", default_key),

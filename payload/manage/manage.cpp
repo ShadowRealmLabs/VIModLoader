@@ -1,3 +1,4 @@
+#include "mod_profiles.h"
 // VIModLoader. Copyright (C) 2026 flashierpeak. GPL-3.0: see LICENSE.
 // https://github.com/flashierpeak/VIModLoader
 #include "manage.h"
@@ -52,6 +53,7 @@ struct State {
     pthread_t worker = {};
 
     std::vector<Unit> mods, on_usb;
+    std::string profiles, hints;
     std::map<std::string, uint32_t> ids;
     uint64_t stamp = 0;
     unsigned drives_seen = 0;
@@ -125,6 +127,14 @@ std::vector<Unit> rivals(const std::string& name, const std::vector<std::string>
     for (const Unit& u : g->mods) if (same_mod(u, lower(name), modules)) out.push_back(u);
     return out;
 }
+bool unique_scope(const std::string& id) {
+    if (id.empty()) return false;
+    unsigned matches = 0;
+    for (const auto* units : {&g->mods,&g->on_usb}) for (const auto& u : *units)
+        if ((units==&g->mods || u.live) && scope_id(u)==id) ++matches;
+    return matches==1;
+}
+
 void publish() {
     std::vector<Row> mods, usb;
     const auto have = [](const Unit& u) {
@@ -135,9 +145,23 @@ void publish() {
     };
     for (const Unit& u : g->mods) mods.push_back({u, u.kind == Kind::Archive ? have(u) : ""});
     for (const Unit& u : g->on_usb) usb.push_back({u, have(u)});
+    std::string profiles, hints;
+    if (profiles_read(g->saves,profiles)) {
+        if (!profiles_read(g->saves,hints,true)) hints.clear();
+        for (auto* rows : {&mods,&usb}) for (auto& row : *rows) {
+            if (rows==&usb && !row.unit.live) continue;
+            auto id = scope_id(row.unit);
+            if (!unique_scope(id)) continue;
+            row.scope = id;
+            row.bindings = current_profile(profiles,id);
+            row.hints = current_profile(hints,id);
+        }
+    }
     const auto keys = keys_read(g->saves);
     const uint64_t free = room();
     std::lock_guard<std::mutex> hold(g->lock);
+    g->profiles = std::move(profiles);
+    g->hints = std::move(hints);
     g->board.keys = keys;
     g->board.mods = std::move(mods), g->board.usb = std::move(usb);
     g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true;
@@ -198,6 +222,10 @@ Why install(const Unit& u, bool replace, std::string* what) {
 }
 
 Why obey(const Order& order, std::string* what) {
+    if (order.verb == Verb::Scoped) return with_mods(false, [&]() -> Why {
+        if (!unique_scope(order.scope)) return "gone";
+        return write_profile(g->saves,order.scope,order.before,order.after);
+    });
     if (order.verb == Verb::Keys) return with_mods(false, [&]() -> Why {
         if (keys_read(g->saves) != order.before) return "changed";
         return keys_write(g->saves, order.after) ? nullptr : "savekeys";
@@ -255,10 +283,13 @@ void run() {
         if (usb) look_at_usb();
         if (mods || usb) look_at_mods();
         bool changed_keys;
+        std::string profiles, hints;
+        if (!profiles_read(g->saves,profiles)) profiles.clear();
+        if (!profiles_read(g->saves,hints,true)) hints.clear();
         const auto keys = keys_read(g->saves);
         {
             std::lock_guard<std::mutex> hold(g->lock);
-            changed_keys = keys != g->board.keys;
+            changed_keys = profiles != g->profiles || hints != g->hints || keys != g->board.keys;
         }
         if (mods || usb || changed_keys) publish();
     }
@@ -312,7 +343,7 @@ bool start_worker() {
 Why accept(const Order& order) {
     if (order.verb == Verb::Stop) { g->meter.stop = true; return nullptr; }
     if (g->has_order) return order.verb == Verb::Look ? nullptr : "working";
-    if (order.verb == Verb::Keys) {
+    if (order.verb == Verb::Scoped || order.verb == Verb::Keys) {
         if (busy()) return "busy";
         g->board.op = {g->board.op.number + 1, verb_name(order.verb), "Controls", 0, "run", "", ""};
     } else if (order.verb != Verb::Look) {

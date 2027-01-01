@@ -1,3 +1,4 @@
+#include "mod_input.h"
 #include "host_api.h"
 #include "page_tell.h"
 #include "vicehook.h"
@@ -10,9 +11,14 @@ namespace vp {
 namespace pe {
 namespace {
 
-int16_t GetAsyncKeyState(int vk) {
+VP_MS int16_t GetAsyncKeyState(int vk) {
+    static constexpr uint32_t pad_keys[] = {kPadCross,kPadCircle,kPadSquare,kPadTriangle,
+        kPadR1,kPadL1,kPadL2,kPadR2,kPadUp,kPadDown,kPadLeft,kPadRight,
+        kPadOptions,kPadPanel,kPadL3,kPadR3};
+    if (vk >= 0xC3 && vk <= 0xD2)
+        return !host_in_pause() && (pad_for(__builtin_return_address(0),host_pad()) & pad_keys[vk-0xC3]) ? static_cast<int16_t>(0x8000) : 0;
     if (vk == 0x10 || vk == 0xA0) return static_cast<int16_t>(window_shift() ? 0x8000 : 0);
-    return static_cast<int16_t>(vk == 1 || vk == 2 ? window_mouse_button(vk) : host_key(static_cast<uint32_t>(vk)));
+    return static_cast<int16_t>(vk == 1 || vk == 2 ? window_mouse_button(vk) : mapped_key(__builtin_return_address(0),static_cast<uint32_t>(vk)));
 }
 void* GetKeyboardLayout(uint32_t) { return reinterpret_cast<void*>(0x04090409ull); }
 uint32_t MapVirtualKeyW(uint32_t code, uint32_t how) {
@@ -32,11 +38,14 @@ int triggers(const Pad& p) {
 }
 uint32_t g_changed_at;
 bool g_unanswered;
-uint32_t XInputGetState(uint32_t player, PadState* out) {
-    static PadState last;
+VP_MS uint32_t XInputGetState(uint32_t player, PadState* out) {
+    static PadState states[kModsMost+1];
+    auto* owner = caller_owner(__builtin_return_address(0));
+    auto& last = states[owner ? owner-permod::catalog : kModsMost];
     if (player != 0 || !out) return kNotConnected;
     Pad now{};
     getPadState(&now);
+    permod::pad(owner,&now);
     if (memcmp(&now, &last.pad, sizeof now)) {
         if (now.buttons & ~last.pad.buttons) input_note();
         else if (triggers(now) & ~triggers(last.pad)) page_pressed(window_front());
@@ -62,7 +71,7 @@ void* SetClipboardData(uint32_t, void*) { return nullptr; }
 uint32_t DragQueryFileW(void*, uint32_t, wchar_t*, uint32_t) { return 0; }
 
 const Row kRows[] = {
-    VP_ROW(GetAsyncKeyState), VP_ROW_AS("GetKeyState", GetAsyncKeyState), VP_ROW(SendInput), VP_ROW(GetKeyboardLayout), VP_ROW(MapVirtualKeyW), VP_ROW(MapVirtualKeyExW), VP_ROW(XInputGetState), VP_ROW(XInputSetState), VP_ROW(XInputGetCapabilities),
+    VP_ROW_MS("GetAsyncKeyState", GetAsyncKeyState), VP_ROW_MS("GetKeyState", GetAsyncKeyState), VP_ROW(SendInput), VP_ROW(GetKeyboardLayout), VP_ROW(MapVirtualKeyW), VP_ROW(MapVirtualKeyExW), VP_ROW_MS("XInputGetState", XInputGetState), VP_ROW(XInputSetState), VP_ROW(XInputGetCapabilities),
     VP_ROW(OpenClipboard), VP_ROW(CloseClipboard), VP_ROW(EmptyClipboard), VP_ROW(GetClipboardData), VP_ROW(SetClipboardData), VP_ROW(DragQueryFileW),
 };
 const Table kTable = table_of(kRows);

@@ -1,3 +1,4 @@
+#include "mod_profiles.h"
 #include "board.h"
 #include "profile.h"
 
@@ -20,7 +21,8 @@ std::string row_json(const Row& r) {
     const std::string file = u.kind == Kind::Archive ? u.pieces[0] : "";
     return "{\"id\":" + std::to_string(u.id) + ",\"name\":" + quoted(u.name) + ",\"kind\":\"" + kind_name(u.kind) + "\",\"size\":" + std::to_string(u.size) + ",\"version\":" + quoted(u.version) +
            ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") +
-           ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) + "}";
+           ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) +
+           ",\"scope\":" + quoted(r.scope) + ",\"bindings\":" + quoted(r.bindings) + ",\"hints\":" + quoted(r.hints) + "}";
 }
 std::string rows_json(const std::vector<Row>& rows) {
     std::string out = "[";
@@ -31,6 +33,7 @@ std::string rows_json(const std::vector<Row>& rows) {
 }
 
 const char* verb_name(Verb v) {
+    if (v == Verb::Scoped) return "scoped";
     if (v == Verb::Keys) return "keys";
     for (const auto& w : kWords) if (w.verb == v) return w.word;
     return "";
@@ -40,6 +43,12 @@ bool read_order(const char* text, size_t size, Order* out) {
     const char* const gap = static_cast<const char*>(memchr(text, ' ', size));
     if (!gap) return false;
     const std::string word(text, static_cast<size_t>(gap - text)), digits(gap + 1, size - word.size() - 1);
+    if (word == "scoped" && digits.size() == pm::idLen + 2*pm::width) {
+        const char* data = digits.data()+pm::idLen;
+        if (!pm::identifier(digits.data()) || !pm::Profile::check(data) || !pm::Profile::check(data+pm::width)) return false;
+        *out = {Verb::Scoped, 0, false, digits.substr(pm::idLen,pm::width), digits.substr(pm::idLen+pm::width), digits.substr(0,pm::idLen)};
+        return true;
+    }
     if (word == "keys" && digits.size() == 28) {
         vp::KeyMap map;
         if (!map.decode(digits.data(), 14) || !map.decode(digits.data()+14, 14)) return false;

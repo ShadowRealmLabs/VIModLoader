@@ -1,3 +1,4 @@
+#include "../rt/mod_routes.h"
 #include "vise_core.h"
 
 #include <stdlib.h>
@@ -350,8 +351,12 @@ const vise_host_api_v1 kHost = {sizeof(vise_host_api_v1), VISE_ABI_MAJOR, VISE_A
 void on_key(uint32_t vk, uint16_t, uint8_t, int, int alt, int was_down, int is_up) {
     const NoNatives off;
     const uint32_t mods = (alt ? VISE_KEY_MOD_ALT : 0u) | (was_down && !is_up ? VISE_KEY_MOD_REPEAT : 0u);
-    for (Slot& s : g_slots)
-        if (s.use == Use::Key && s.owner->state == State::Running) reinterpret_cast<vise_key_fn>(s.fn)(s.user, vk, !is_up, mods);
+    for (Slot& s : g_slots) {
+        if(s.use!=Use::Key || s.owner->state!=State::Running)continue;
+        const auto key=permod::event(s.owner->name,vk,is_up);
+        if(!key)continue;
+        reinterpret_cast<vise_key_fn>(s.fn)(s.user,key,!is_up,mods);
+    }
 }
 template <class F> F luau_export(const char* name) {
     for (int i = 0; i < g_plugin_count; i++)
@@ -402,6 +407,7 @@ bool init(Plugin& p) {
 void run() {
     if (!thread_enter(thread_game())) return logf("[vise] no arranca: no se puede poner gs:");
     vise_log_start();
+    permod::relay=reinterpret_cast<const void*>(&Ms<&on_key>::call);
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
     for (int i = 0; i < g_plugin_count; i++) {
         Plugin& p = g_plugins[i];

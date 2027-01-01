@@ -1,6 +1,7 @@
 // VIModLoader. Copyright (C) 2026 flashierpeak. GPL-3.0: see LICENSE.
 // https://github.com/flashierpeak/VIModLoader
 #include "keys.h"
+#include "../../port/rt/mod_routes.h"
 
 #include "controls.h"
 #include "host_api.h"
@@ -68,23 +69,29 @@ void new_keys() {
 constexpr uint32_t kCtrl = 0x11;
 constexpr uint32_t kMouseButtons = kPadL2 | kPadR2;
 void pc_keys(bool muted, bool mouse) {
+    if(__atomic_load_n(&permod::polled,__ATOMIC_ACQUIRE))g_polled=true;
     if (!g_handler && !g_polled) return;
     const uint32_t raw = mouse ? pad_raw() & ~kMouseButtons : pad_raw();
     const uint32_t now = (raw & ~kPadPanel) | (padgate_hidden() & kPadPanel);
     uint16_t down = 0, up = 0;
     if (muted || tick_after_stall()) {
         up = pckeys_forget(now);
+        permod::deliver(permod::live,0,g_handler,pckeys_map());
+        permod::forget_pressed();
     } else {
         const PcKeysFrame f = pckeys_frame(now, tick_ms());
         down = f.down, up = f.up;
+        permod::deliver(f.physicalUp,f.physicalDown,g_handler,KeyMap::unpack(f.gesture));
         padgate_hide(f.hide);
         pad_take(f.take);
         if (f.panel && !mouse && (now & kPadPanel) && keys_mod_has_keyboard()) g_panel_long = true;
         else if (f.panel && !mouse) pad_give(kPadPanel), padgate_press(kPadPanel);
     }
     for (int i = 0; i < kPcKeyCount; i++) {
+        permod::standard=i<14;
         if (up >> i & 1) tell_pc_key(i, true);
         if (down >> i & 1) tell_pc_key(i, false);
+        permod::standard=false;
     }
 }
 
@@ -173,6 +180,7 @@ void keys_frame() {
     const bool muted = (g_muted && g_muted()) || g_writing;
     const bool mouse = g_mouse_wanted && !muted && g_mouse_wanted();
     pc_keys(muted, mouse && touchmouse_awake());
+    permod::flush(tick_ms());
     if (g_mouse_wanted) mouse_frame(mouse);
     const uint32_t now = pad_physical(), fresh = now & ~g_before;
     g_before = now;

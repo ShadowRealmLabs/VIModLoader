@@ -1,3 +1,4 @@
+#include "../rt/owner_editor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +48,7 @@ bool read_list() {
     free(text);
     char* const wishes = g_list ? vfs_load(kWishes, &size) : nullptr;
     if (wishes) mods_wished(g_list, wishes, size), free(wishes);
+    permod::init(g_list);
     return g_list != nullptr;
 }
 bool save() {
@@ -153,13 +155,15 @@ void draw(bool failed) {
         else draw_button("X", m.on ? "Turn off" : "Turn on", kLeft);
         if (mods_can_now(m)) draw_button("Square", g_again[g_cursor] ? (m.on ? "Do not reload" : "Not now") : m.on ? "Reload" : "Turn off now", m.usb ? 0.5f : kLeft + 0.13f);
     }
-    draw_button("Triangle", "Controls", .66f);
+    if (n) draw_button("Triangle", "Mod keys", .615f);
+    draw_button("R1", "Global", .73f);
     draw_button("O", "Back", kRight - host_text_width("Back", 0.025f) - kButtonGap);
 }
 
 void run_page() {
     bool failed = false;
-    bool editing = false;
+    bool editing = false, scoped = false;
+    permod::OwnerEditor local;
     controls::Editor editor;
     g_before = ~0u;
     host_log("[menu] pagina de los mods: abierta");
@@ -168,12 +172,14 @@ void run_page() {
         host_hide_pad(~0u);
         const uint32_t hit = pressed();
         if (editing && (hit & kPadCircle)) editing = false;
-        else if (editing) editor.step(hit);
-        else if (hit & kPadTriangle) editor.begin(), editing = true;
+        else if (editing) scoped ? local.step(hit) : editor.step(hit);
+        else if ((hit & kPadTriangle) && g_list->count) local.begin(g_cursor), scoped = editing = true;
+        else if (hit & kPadR1) editor.begin(), scoped = false, editing = true;
         else if (!navigate(&failed, hit)) break;
         if (editing) {
             draw_back();
-            editor.draw("Up / Down   Browse all 14 translated shortcuts");
+            if (scoped) local.draw();
+            else editor.draw("Up / Down   Browse all 14 translated shortcuts");
         } else draw(failed);
     }
     for (int i = 0; i < kGone && host_own_pad(); i++) host_hide_pad(~0u), host_wait(0);

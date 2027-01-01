@@ -26,7 +26,7 @@ enum {
     WRITE_MS = 10000,
     DRAIN_MS = 1000,
     NONCE_SIZE = 32,
-    ORDER_MAX = 64,
+    ORDER_MAX = 640,
 };
 #define NONCE_BLANK "00000000000000000000000000000000"
 #define KEY_BLANK "ffffffffffffffffffffffffffffffff"

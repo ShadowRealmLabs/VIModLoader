@@ -20,6 +20,8 @@ struct PcKeysFrame {
     uint32_t take;
     bool panel;
     uint16_t down, up;
+    uint16_t physicalDown, physicalUp;
+    uint64_t gesture;
 };
 PcKeysFrame pckeys_frame(uint32_t now, uint32_t ms);
 bool pckeys_chord();

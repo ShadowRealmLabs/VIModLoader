@@ -1,3 +1,4 @@
+#include "mod_input.h"
 #include "../../host/core/phone.h"
 #include "../../host/ui/decor.h"
 #include "../../host/ui/pad.h"
@@ -25,8 +26,8 @@ constexpr int kPadKeyCount = sizeof kPadKeys / sizeof kPadKeys[0];
 VP_MS int key_is_down(int vk) {
     if (vk < 1 || vk > 254 || host_ms() - g_frame_at > kStopped || !::gameInView() || input_withheld(__builtin_return_address(0))) return 0;
     const uint32_t key = static_cast<uint32_t>(vk);
-    if (key >= kFirstPadKey && key < kFirstPadKey + kPadKeyCount) return (host_pad() & kPadKeys[key - kFirstPadKey]) != 0;
-    return host_key_held(key);
+    if (key >= kFirstPadKey && key < kFirstPadKey + kPadKeyCount) return (pad_for(__builtin_return_address(0),host_pad()) & kPadKeys[key - kFirstPadKey]) != 0;
+    return (mapped_key(__builtin_return_address(0),key,false) & 0x8000)!=0;
 }
 
 constexpr uint32_t kStart = 0x10, kSticks = 0xC0000;

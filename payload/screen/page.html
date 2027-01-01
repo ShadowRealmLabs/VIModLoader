@@ -144,7 +144,7 @@ button[aria-disabled="true"] { opacity: .45; }
     <h1 id="keyTitle">Mod controls</h1><p class="soft" id="keyNote"></p>
     <div id="keyRows"></div>
     <div class="actions"><button id="keySave" class="main">Save</button><button id="keyReset">Defaults</button>
-      <button id="keyMore">Next page</button><button id="keyBack">Cancel</button></div>
+      <button id="keyPrev">Prev</button><button id="keyMore">Next</button><button id="keyBack">Cancel</button></div>
   </section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
@@ -457,6 +457,9 @@ function showMod(row, m) {
     showButton(main, on ? T.turnOff : T.turnOn, on ? 'switch' : 'switch lit', can, nameOf(m));
   }
   showButton(row.childNodes[2], T.erase, '', can, nameOf(m));
+  var keys = row.childNodes[3];
+  keys.style.display = m.kind === 'code' ? '' : 'none';
+  showButton(keys, m.scope ? 'Mod keys' : 'Info', '', can, nameOf(m));
 }
 function pressMod(m) { if (m.kind === 'zip' || m.why === 'zip_inside') install(m); else order(m.on ? 'off' : 'on', m); }
 function showDrive(row, m) {
@@ -464,6 +467,8 @@ function showDrive(row, m) {
   showRow(row, m, m.why, text, m.why);
   row.childNodes[1].style.display = m.why ? 'none' : '';
   showButton(row.childNodes[1], T.install, m.have ? 'switch' : 'switch main', !mods.busy, nameOf(m));
+  row.childNodes[2].style.display = m.live && m.kind === 'code' ? '' : 'none';
+  showButton(row.childNodes[2], m.scope ? 'Mod keys' : 'Info', '', !mods.busy, nameOf(m));
 }
 function showWork(now) {
   var op = mods.op, known = op.total > 0, p = known ? op.done / op.total : 0, left = -1;
@@ -490,8 +495,8 @@ function render() {
   else if (lack) note('modsNote', T.lacking(lack), 'warn');
   else note('modsNote', !mods.ready ? T.looking : mods.mods.length ? T.status(on, bytes(mods.free)) : '');
   note('usbNote', mods.busy ? clean(mods.busy) : mods.usb.length ? T.usbNote : '', mods.busy ? 'warn' : '');
-  showList('modsList', mods.mods, [pressMod, erase], showMod);
-  showList('usbList', mods.usb, [install], showDrive);
+  showList('modsList', mods.mods, [pressMod, erase, enterScoped], showMod);
+  showList('usbList', mods.usb, [install, enterScoped], showDrive);
   empty('modsEmpty', mods.ready && !mods.mods.length ? T.noMods : null);
   empty('usbEmpty', mods.usb.length || !mods.ready ? null : mods.drives ? T.noneUsb : T.noUsb);
 }
@@ -569,7 +574,90 @@ var keyPages = [
 var keyNames = ['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Insert','Home'];
 var keyValues = ['Unbound','Touch + Up','Touch + Right','Touch + Down','Touch + Left','Touch + Triangle',
   'Touch + Circle','Touch + X','Touch + Square','Touch + L1','Touch + R1','Touch + L2','Touch + R2','Touch + L3','Touch + R3'];
+// Per-install overrides use the same 270-byte profile as the game editor.
+var scope = null;
+var primary = [112,113,114,115,116,117,118,119,120,121,122,123,45,36];
+function validKey(k) {
+  return k>=256 ? k<270 : k>=8 && k<255 && !(k>=16 && k<=18) && !(k>=91 && k<=93) &&
+    !(k>=160 && k<=165) && !(k>=195 && k<=218) && k!==231;
+}
+function scopeLabel(k) {
+  if (k>=256) return 'Pad '+keyValues[k-255].slice(8);
+  if (primary.indexOf(k)>=0) return keyNames[primary.indexOf(k)];
+  if (k>=65 && k<=90 || k>=48 && k<=57) return String.fromCharCode(k);
+  if (k>=124 && k<=135) return 'F'+(k-111);
+  return k===32 ? 'Space' : 'VK 0x'+('0'+k.toString(16)).slice(-2).toUpperCase();
+}
+function scopeSlot(k) {
+  var a=scope.codes, i=primary.indexOf(k), pad=k>=256;
+  if (a[k]!==15) return a[k];
+  var v=pad ? k-255 : i<0 ? 0 : scope.global.charCodeAt(i)-65;
+  if (!v) return 0;
+  for (var j=pad?256:0;j<(pad?270:256);j++) if (a[j]===v) return 0;
+  return v;
+}
+function scopeChange(k,clear) {
+  var old=scopeSlot(k), v=clear?0:(old+1)%15, pad=k>=256;
+  if (v) for (var j=pad?256:0;j<(pad?270:256);j++) {
+    if (j!==k && validKey(j) && scopeSlot(j)===v) { scope.codes[j]=old; break; }
+  }
+  scope.codes[k]=v;
+  scopePaint();
+}
+function scopePaint() {
+  var rows=$('keyRows').childNodes;
+  for (var i=0;i<rows.length;i++) {
+    var k=scope.ids[scope.page*7+i], v=scopeSlot(k);
+    put(rows[i].firstChild.lastChild, v ? keyValues[v].slice(k>=256?8:0) : scope.codes[k]===15?'Auto':'Unbound');
+  }
+}
+function scopeDraw() {
+  var list=$('keyRows'), m=scope.mod;
+  say('keyTitle',m.name.slice(0,30)+'   '+(scope.page+1)+' / '+Math.ceil(scope.ids.length/7));
+  say('keyNote','* Requested by mod. X cycles. Used slots swap. Pad rows affect this mod only.');
+  while (list.firstChild) list.removeChild(list.firstChild);
+  scope.ids.slice(7*scope.page,7*scope.page+7).forEach(function (k) {
+    var row=document.createElement('div'), name=(m.hints[k]==='A'?'* ':'')+scopeLabel(k);
+    var value=button(name,function () { scopeChange(k,false); },'value');
+    row.className='pair';
+    value.appendChild(document.createElement('span'));
+    row.appendChild(value);
+    row.appendChild(button('Clear',function () { scopeChange(k,true); },'clear'));
+    list.appendChild(row);
+  });
+  scopePaint();
+}
+function enterScoped(m) {
+  if (mine || !mods || !mods.ready) return;
+  if (mods.busy) { trouble(because('busy','')); return; }
+  if (!m.scope || !m.bindings || m.bindings.length!==270 || !mods.keys) {
+    trouble('Read only. No distinct input owner or the saved controls are unreadable.'); return;
+  }
+  var ids=[], k;
+  function add(key) { if (validKey(key) && ids.indexOf(key)<0) ids.push(key); }
+  for (k=8;k<270;k++) if (m.hints[k]==='A' || m.bindings[k]!=='P') add(k);
+  primary.forEach(add);
+  for (k=256;k<270;k++) add(k);
+  for (k=65;k<=90;k++) add(k);
+  for (k=8;k<256;k++) add(k);
+  scope={mod:m,global:mods.keys,page:0,ids:ids,codes:m.bindings.split('').map(function (s) {return s.charCodeAt(0)-65;})};
+  scopeDraw();
+  open('bind');
+  focusFirst('bind');
+}
+function scopePage(dir) {
+  var n=Math.ceil(scope.ids.length/7);
+  scope.page=(scope.page+n+dir)%n;
+  scopeDraw();
+  focusFirst('bind');
+}
+function scopeSave() {
+  var m=scope.mod, raw=scope.codes.map(function (v) {return String.fromCharCode(v+65);}).join('');
+  if (raw===m.bindings) { goHome(); return; }
+  if (!mine) order('scoped',{id:m.scope+m.bindings+raw,name:m.name},goHome);
+}
 function enterKeys(n) {
+  scope=null;
   if (mine || !mods || !mods.ready) return;
   if (mods.busy) { trouble(because('busy','')); return; }
   var page = keyPages[n], raw = mods[page.type];
@@ -625,17 +713,21 @@ function changeKey(i, delta) {
 }
 press('toKeys',function () { enterKeys(0); });
 press('keyBack',goHome);
+press('keyPrev',function () { if (scope) scopePage(-1); else $('keyMore').click(); });
 press('keyMore',function () {
+  if (scope) { scopePage(1); return; }
   editKeys.page = (editKeys.page+1)%keyPages.length;
   showKeys();
   focusFirst('bind');
 });
 press('keyReset',function () {
+  if (scope) { scope.codes=scope.codes.map(function () {return 15;}); scopePaint(); say('keyNote','This mod will inherit defaults. Save to apply.'); return; }
   for (var i=0; i<editKeys.values.length; i++) editKeys.values[i] = i+1;
   say('keyNote','All 14 defaults restored. Save to apply.');
   paintKeys();
 });
 press('keySave',function () {
+  if (scope) { scopeSave(); return; }
   var p = keyPages[editKeys.page], raw = packKeys();
   if (raw === editKeys.original) { goHome(); return; }
   if (mine) return;

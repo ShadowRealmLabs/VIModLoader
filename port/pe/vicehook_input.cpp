@@ -1,3 +1,4 @@
+#include "mod_input.h"
 #include "../../host/ui/keyask.h"
 #include "gone.h"
 #include "vicehook.h"
@@ -18,11 +19,19 @@ KeyFn g_keys[kKeyFns];
 void on_key(uint32_t key, uint16_t repeats, uint8_t scan, int extended, int alt, int was_down, int is_up) {
     for (KeyFn f : g_keys) {
         if (!f || (!is_up && input_withheld(reinterpret_cast<const void*>(f)))) continue;
-        if (thread_enter(thread_game())) f(key, repeats, scan, extended, alt, was_down, is_up);
+        const auto* who = module_at(reinterpret_cast<const void*>(f));
+        if (!thread_enter(thread_game())) continue;
+        if(reinterpret_cast<const void*>(f)==permod::relay) {
+            f(key,repeats,scan,extended,alt,was_down,is_up);
+            continue;
+        }
+        const auto routed=permod::event(who?who->name:nullptr,key,is_up);
+        if(routed)f(routed,repeats,scan,extended,alt,was_down,is_up);
     }
 }
 void keys_add(KeyFn fn) {
     if (!fn) return;
+    permod::listener=&on_key;
     for (KeyFn& f : g_keys)
         if (!f) return f = fn, keyboardHandlerRegister(reinterpret_cast<void*>(&on_key));
     logf("[pe] no caben mas avisos de tecla");
@@ -87,6 +96,7 @@ int input_claim(void* module, const char* owner, const int* keys, int count, con
     if (n == 1) host_key_claim(c.keys[0]);
     const Module* const m = module_at(module);
     c.base = m ? m->base : nullptr;
+    if(m)for(int j=0;j<n;j++)permod::remember(permod::lookup(m->name),c.keys[j]);
     c.id = ++g_claim_id;
     c.owner = keep_text(owner && *owner ? owner : m ? m->name : "a plugin"), c.label = keep_text(label && *label ? label : "(no label)");
     g_claims[g_claim_count++] = c;
@@ -190,7 +200,12 @@ char letter_of(uint32_t vk) {
 }
 constexpr size_t kPadBytes = 12;
 VP_MS int pad_state(void* out) {
-    if (!out || !tick_thread() || !input_withheld(__builtin_return_address(0))) return ::getPadState(out);
+    const auto caller=__builtin_return_address(0);
+    if (!out || !tick_thread() || !input_withheld(caller)) {
+        int ok=::getPadState(out);
+        if(ok)permod::pad(caller_owner(caller),out);
+        return ok;
+    }
     memset(out, 0, kPadBytes);
     return 1;
 }

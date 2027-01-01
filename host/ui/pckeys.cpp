@@ -116,11 +116,14 @@ PcKeysFrame pckeys_frame(uint32_t now, uint32_t ms) {
     if (g_holding) {
         const uint32_t with = fresh & kAll;
         out.down = keys_of(with);
+        for(unsigned i=0;i<14;i++) if(with&kKeys[i].button)out.physicalDown|=1u<<i;
         g_mine |= with;
         if (with) g_used = true;
         out.panel = !g_used && ms - g_since >= kLongMs;
     }
     out.up = keys_of(gone);
+    for(unsigned i=0;i<14;i++) if(gone&kKeys[i].button)out.physicalUp|=1u<<i;
+    out.gesture=g_gesture.pack();
     g_mine &= ~gone;
     out.hide = kPadPanel | g_mine | (g_holding ? kAll & ~now : 0);
     out.take = (now & kPadPanel) | g_mine;

@@ -3,12 +3,12 @@
 
 namespace manage {
 
-enum class Verb { Look, On, Off, Install, Delete, Reset, Stop, Keys };
-struct Order { Verb verb = Verb::Look; uint32_t id = 0; bool replace = false; std::string before = {}, after = {}; };
+enum class Verb { Look, On, Off, Install, Delete, Reset, Stop, Scoped, Keys };
+struct Order { Verb verb = Verb::Look; uint32_t id = 0; bool replace = false; std::string before = {}, after = {}, scope = {}; };
 const char* verb_name(Verb v);
 bool read_order(const char* text, size_t size, Order* out);
 
-struct Row { Unit unit; std::string have; };
+struct Row { Unit unit; std::string have, scope = {}, bindings = {}, hints = {}; };
 struct Operation {
     unsigned number;
     std::string verb, name;

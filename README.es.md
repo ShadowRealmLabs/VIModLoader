@@ -322,7 +322,11 @@ Al caminar también se paran casi todos los bailes.
 
 ### Mods pensados para teclado
 
-Abre **Controls** en el lanzador antes de iniciar el juego. También puedes pulsar **Triángulo** en la página de mods del juego. Los dos editores comparten un perfil global para F1 a F12, Insert y Home. Si eliges un botón ocupado, las dos teclas intercambian sus botones. El atajo de H sigue siendo Panel + Options. Los mods que leen el mando directamente conservan sus propios controles.
+Elige **Mod keys** junto a un mod instalado en el lanzador o selecciónalo en la página de mods del juego y pulsa **Triángulo**. Los dos editores guardan un perfil para esa instalación. Para cambiar los valores globales de F1 a F12, Insert y Home, usa **Controls** en el lanzador o **R1** en la página de mods. Panel + Options sigue enviando H de forma predeterminada.
+
+Un asterisco marca las teclas que el mod ha solicitado o consultado. Puede que no use todas las opciones. Las filas **Pad** cambian la lectura del mando para ese mod. **Auto** conserva la traducción normal y **Unbound** desactiva esa entrada. Si eliges un botón ocupado, las dos teclas del grupo se intercambian. Usa **L2 / R2** para pasar de página. Al restablecer un mod, vuelve a usar los valores globales.
+
+El editor reconoce las entradas que pasan por el cargador. Varios scripts del mismo intérprete pueden compartir un único perfil. Los atajos internos y las entradas directas del juego quedan fuera. El cargador no puede distinguir módulos con el mismo nombre.
 
 En el lanzador, selecciona una fila para cambiar de botón o elige **Clear** para quitarlo. En el juego, elige la tecla con arriba y abajo, cambia el botón con izquierda y derecha, pulsa Cuadrado para quitarlo o Triángulo para restablecer todos los valores. La equis guarda y el círculo descarta los cambios pendientes. La tabla muestra los valores iniciales.
 
