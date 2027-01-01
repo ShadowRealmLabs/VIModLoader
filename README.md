@@ -322,6 +322,10 @@ Walking also ends most emotes.
 
 ### Mods made for a keyboard
 
+Choose **Controls** on the launcher page before opening the game. In the game's mods page, press **Triangle** for the same shortcuts. Both editors share one global profile for F1 through F12, Insert and Home. If two keys need the same button, they trade places. H stays on Touchpad + Options. Mods that read the pad directly keep their own controls.
+
+In the launcher, select a row to cycle its button or choose **Clear** to unbind it. In the game, use Up and Down to pick a key, Left and Right to change it, Square to clear and Triangle to restore all defaults. Cross saves, Circle discards unsaved changes. The table below shows the defaults.
+
 If a mod asks for a key that the controller does not have, **press and hold the touchpad, then press the button**:
 
 | Key | Touchpad + | Key | Touchpad + | Key | Touchpad + |
