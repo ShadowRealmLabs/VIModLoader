@@ -1,4 +1,5 @@
 #include "board.h"
+#include "profile.h"
 
 #include <string.h>
 
@@ -30,6 +31,7 @@ std::string rows_json(const std::vector<Row>& rows) {
 }
 
 const char* verb_name(Verb v) {
+    if (v == Verb::Keys) return "keys";
     for (const auto& w : kWords) if (w.verb == v) return w.word;
     return "";
 }
@@ -38,6 +40,12 @@ bool read_order(const char* text, size_t size, Order* out) {
     const char* const gap = static_cast<const char*>(memchr(text, ' ', size));
     if (!gap) return false;
     const std::string word(text, static_cast<size_t>(gap - text)), digits(gap + 1, size - word.size() - 1);
+    if (word == "keys" && digits.size() == 28) {
+        vp::KeyMap map;
+        if (!map.decode(digits.data(), 14) || !map.decode(digits.data()+14, 14)) return false;
+        *out = {Verb::Keys, 0, false, digits.substr(0,14), digits.substr(14)};
+        return true;
+    }
     if (digits.empty() || digits.size() > 9 || digits.find_first_not_of("0123456789") != std::string::npos) return false;
     for (const auto& w : kWords) if (word == w.word) return *out = {w.verb, static_cast<uint32_t>(std::stoul(digits)), w.replace}, true;
     return false;
@@ -59,7 +67,7 @@ const Row* Board::find(uint32_t id) const {
 }
 
 std::string Board::json(const char* busy, const Meter& meter, unsigned long long changes) const {
-    return "{\"rev\":" + std::to_string(changes) + ",\"ready\":" + (ready ? "1" : "0") + ",\"busy\":" + quoted(busy ? busy : "") + ",\"free\":" + std::to_string(free) +
+    return "{\"keys\":" + quoted(keys) + ",\"rev\":" + std::to_string(changes) + ",\"ready\":" + (ready ? "1" : "0") + ",\"busy\":" + quoted(busy ? busy : "") + ",\"free\":" + std::to_string(free) +
            ",\"drives\":" + std::to_string(drives) + ",\"mods\":" + rows_json(mods) + ",\"usb\":" + rows_json(usb) + ",\"op\":{\"n\":" + std::to_string(op.number) +
            ",\"verb\":" + quoted(op.verb) + ",\"name\":" + quoted(op.name) + ",\"id\":" + std::to_string(op.id) + ",\"stage\":" + quoted(op.stage) +
            ",\"done\":" + std::to_string(meter.done.load()) + ",\"total\":" + std::to_string(meter.total.load()) + ",\"why\":" + quoted(op.why) + ",\"what\":" + quoted(op.what) + "}}";
