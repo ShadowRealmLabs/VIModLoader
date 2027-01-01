@@ -322,6 +322,10 @@ Al caminar también se paran casi todos los bailes.
 
 ### Mods pensados para teclado
 
+Abre **Controls** en el lanzador antes de iniciar el juego. También puedes pulsar **Triángulo** en la página de mods del juego. Los dos editores comparten un perfil global para F1 a F12, Insert y Home. Si eliges un botón ocupado, las dos teclas intercambian sus botones. El atajo de H sigue siendo Panel + Options. Los mods que leen el mando directamente conservan sus propios controles.
+
+En el lanzador, selecciona una fila para cambiar de botón o elige **Clear** para quitarlo. En el juego, elige la tecla con arriba y abajo, cambia el botón con izquierda y derecha, pulsa Cuadrado para quitarlo o Triángulo para restablecer todos los valores. La equis guarda y el círculo descarta los cambios pendientes. La tabla muestra los valores iniciales.
+
 Si un mod pide una tecla que el mando no tiene, **mantén apretado el panel táctil y pulsa el botón**:
 
 | Tecla | Panel + | Tecla | Panel + | Tecla | Panel + |
