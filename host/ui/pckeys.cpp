@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "keyask.h"
+#include "keymap.h"
 #include "pad.h"
 #include "padwords.h"
 #include "pcwords.h"
@@ -30,10 +31,17 @@ uint32_t g_before, g_since;
 uint32_t g_mine;
 bool g_holding, g_used;
 
+// Preserve the mapping that issued a key-down through its key-up.
+uint64_t g_map = KeyMap().pack();
+KeyMap g_gesture;
+uint32_t partner(const KeyMap& m, unsigned i) {
+    if (i == KeyMap::count) return kKeys[i].button;
+    return m.slot[i] ? kKeys[m.slot[i]-1].button : 0;
+}
 uint16_t keys_of(uint32_t buttons) {
     uint16_t keys = 0;
     for (int i = 0; i < kPcKeyCount; i++)
-        if (buttons & kKeys[i].button) keys = static_cast<uint16_t>(keys | 1u << i);
+        if (buttons & partner(g_gesture, i)) keys = static_cast<uint16_t>(keys | 1u << i);
     return keys;
 }
 
@@ -76,7 +84,18 @@ const PcKey* key_at(const char* s, size_t at) {
 
 }
 
-const PcKey& pckey(int i) { return kKeys[i]; }
+static_assert(kPcKeyCount == KeyMap::count + 1, "check fixed H slot");
+KeyMap pckeys_map() { return KeyMap::unpack(__atomic_load_n(&g_map, __ATOMIC_ACQUIRE)); }
+void pckeys_apply(const KeyMap& map) { __atomic_store_n(&g_map, map.pack(), __ATOMIC_RELEASE); }
+const PcKey& pckey_default(int i) { return kKeys[i]; }
+PcKey pckey(int i) {
+    if (i == int(KeyMap::count)) return kKeys[i];
+    auto key = kKeys[i];
+    const auto map = pckeys_map();
+    key.button = partner(map, i);
+    key.shown = map.slot[i] ? kKeys[map.slot[i]-1].shown : "Unbound";
+    return key;
+}
 int pckey_index(uint32_t vk) {
     for (int i = 0; i < kPcKeyCount; i++)
         if (kKeys[i].vk == vk) return i;
@@ -88,6 +107,7 @@ PcKeysFrame pckeys_frame(uint32_t now, uint32_t ms) {
     const uint32_t fresh = now & ~g_before, gone = g_mine & ~now;
     g_before = now;
     PcKeysFrame out{};
+    if (!g_holding && !g_mine) g_gesture = pckeys_map();
     if (fresh & kPadPanel) g_holding = true, g_used = false, g_since = ms;
     if (g_holding && !(now & kPadPanel)) {
         g_holding = false;
@@ -133,7 +153,7 @@ const char* pckeys_text(const char* s, char* out, size_t room, bool symbols) {
         const PcKey* const key = named ? named : letter_at(s, at);
         const PadWord* const pad = key ? nullptr : padword_at(s, at, symbols);
         const PcWord pc = key || pad ? PcWord{nullptr, 0} : pcword_at(s, at, symbols);
-        const char* const from = key ? key->shown : pad ? (symbols ? pad->symbol : pad->word) : pc.text ? pc.text : s + at;
+        const char* const from = key ? pckey(static_cast<int>(key - kKeys)).shown : pad ? (symbols ? pad->symbol : pad->word) : pc.text ? pc.text : s + at;
         const size_t len = key || pad || pc.text ? strlen(from) : 1;
         const size_t gone = named ? strlen(key->name) : pad ? strlen(pad->xbox) : pc.text ? pc.gone : 1;
         if (n + len >= room) return s;
