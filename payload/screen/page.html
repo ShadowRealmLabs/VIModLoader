@@ -107,6 +107,20 @@ button[aria-disabled="true"] { opacity: .45; }
   *, [data-view] * { animation: none !important; transition: none !important; }
   [data-view="reading"] .sweep { transform: translateX(31rem); }
 }
+[data-view="bind"] .bind { opacity:1; visibility:visible }
+[data-view="bind"] .track { visibility:hidden }
+.view > #toKeys { right:calc(var(--margin) + 23rem); left:auto }
+.bind h1 { font-size:3.7rem }
+.bind .soft { font-size:1.68rem; width:89rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.bind > #keyRows { top:18.6rem; width:90rem; display:flex; flex-direction:column }
+.bind .pair { display:flex; align-items:center; height:4.13rem }
+.bind .pair button { font-size:1.58rem; height:3.55rem; border-radius:.5rem }
+.bind .pair .value { width:75rem; display:flex; justify-content:space-between; align-items:center }
+.bind .pair .clear { width:13rem; margin-left:1rem }
+.bind .pair .value span { color:var(--aqua) }
+.bind .value:focus { background:rgba(255,255,255,.14) }
+.bind > .actions { top:49rem }
+.bind .actions button { font-size:1.65rem; min-width:12rem }
 </style>
 </head>
 <body data-view="reading">
@@ -124,8 +138,14 @@ button[aria-disabled="true"] { opacity: .45; }
     <p class="foot"><span data-text="once"></span><small id="summary"></small></p><button class="home main" data-text="home"></button></section>
   <section class="view failed"><div class="trouble"><h1 data-text="failed"></h1><p id="message"></p></div><p class="foot" data-text="retry"></p><button class="home main" data-text="home"></button></section>
   <section class="view lost"><div class="trouble"><h1 data-text="lost"></h1><p data-text="lostWhy"></p></div><p class="foot" data-text="lostReady"></p></section>
-  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button>
+  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner" id="toKeys">Controls</button><button class="corner main" id="toUsb" data-text="toUsb"></button>
     <div class="list" id="modsList"></div><p class="empty" id="modsEmpty"></p></section>
+  <section class="view bind">
+    <h1 id="keyTitle">Mod controls</h1><p class="soft" id="keyNote"></p>
+    <div id="keyRows"></div>
+    <div class="actions"><button id="keySave" class="main">Save</button><button id="keyReset">Defaults</button>
+      <button id="keyMore">Next page</button><button id="keyBack">Cancel</button></div>
+  </section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
   <section class="view ask"><div class="trouble"><h1 id="askTitle"></h1><p id="askText"></p></div><div class="actions" id="askButtons"></div></section>
@@ -184,6 +204,8 @@ var T = {
     many_files: 'It has too many files.', lost: 'A file can’t be read. If it was on a USB drive, check that it is still connected.',
     room: function (what) { return 'There is not enough space on the console: ' + (what ? bytes(+what) + ' more needed. ' : '') + 'Delete something you don’t use and try again.'; },
     write: 'The console did not allow writing to the mods folder.', exists: 'There is another one with that name. Delete it or turn it off first.', gone: 'That mod is no longer there.',
+    changed: 'Another editor changed these shortcuts. Reopen Controls and try again.',
+    savekeys: 'Controls could not be saved. Check available space and permissions.',
     busy: 'Mods can’t be changed right now. Try again in a moment.', working: 'Wait for the current task to finish.'
   }
 };
@@ -483,6 +505,7 @@ function settle() {
   if (!job || !job.n || op.n !== job.n || (op.stage !== 'done' && op.stage !== 'failed')) return;
   mine = null;
   if (op.stage === 'failed' && op.why !== 'stopped') { trouble(because(op.why, op.what)); return; }
+  if (op.stage === 'done' && job.verb === 'keys') flash = { text: 'Controls saved', until: Date.now()+FLASH_MS };
   if (op.stage === 'done' && job.verb === 'delete') flash = { text: T.erased(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && job.verb === 'reset') flash = { text: T.resetDone(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && (job.verb === 'install' || job.verb === 'replace')) flash = { text: T.installed(shortName(job.name)) + (job.models ? ' ' + T.thenModels : ''), until: Date.now() + FLASH_MS };
@@ -534,9 +557,91 @@ document.addEventListener('keydown', function (e) {
   if (!managed) return;
   var arrow = ARROWS[e.key], view = document.body.getAttribute('data-view');
   if (arrow) { e.preventDefault(); move(arrow[0], arrow[1]); }
-  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'ask')) { e.preventDefault(); goHome(); }
+  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'ask' || view === 'bind')) { e.preventDefault(); goHome(); }
 });
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
+// Pre-launch controls. Keep edits local until the management worker accepts the save.
+var editKeys = null;
+var keyPages = [
+  { name:'PC shortcuts   /   1 of 2', type:'keys', start:0, count:7 },
+  { name:'PC shortcuts   /   2 of 2', type:'keys', start:7, count:7 }
+];
+var keyNames = ['F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Insert','Home'];
+var keyValues = ['Unbound','Touch + Up','Touch + Right','Touch + Down','Touch + Left','Touch + Triangle',
+  'Touch + Circle','Touch + X','Touch + Square','Touch + L1','Touch + R1','Touch + L2','Touch + R2','Touch + L3','Touch + R3'];
+function enterKeys(n) {
+  if (mine || !mods || !mods.ready) return;
+  if (mods.busy) { trouble(because('busy','')); return; }
+  var page = keyPages[n], raw = mods[page.type];
+  if (!raw) { trouble('Cannot read saved controls. Back up and repair the file before editing.'); return; }
+  editKeys = { page:n, original:raw, values:raw.split('').map(function (s) { return s.charCodeAt(0)-pageCode(); }) };
+  showKeys();
+  open('bind');
+  focusFirst('bind');
+}
+function pageCode() { return 65; }
+function packKeys() {
+  var offset = pageCode();
+  return editKeys.values.map(function (n) { return String.fromCharCode(n + offset); }).join('');
+}
+function keyLabel(page, i) { return keyNames[i]; }
+function keyChoices(page, i) { return keyValues; }
+function keyHint(page) { return 'Global Touchpad mapping. X cycles a shortcut. Used slots swap. Touch + Options stays on H.'; }
+function showKeys() {
+  var p = keyPages[editKeys.page], list = $('keyRows');
+  say('keyTitle',p.name);
+  say('keyNote',keyHint(p));
+  while (list.firstChild) list.removeChild(list.firstChild);
+  function add(i) {
+    var row = document.createElement('div'), value = button(keyLabel(p,i), function () { changeKey(i,1); },'value');
+    row.className = 'pair';
+    value.keyIndex = i;
+    value.appendChild(document.createElement('span'));
+    row.appendChild(value);
+    row.appendChild(button('Clear',function () { changeKey(i,0); },'clear'));
+    list.appendChild(row);
+  }
+  for (var j=p.start; j<p.start+p.count; j++) add(j);
+  paintKeys();
+}
+function paintKeys() {
+  var p = keyPages[editKeys.page], list = $('keyRows');
+  for (var i=0; i<p.count; i++) {
+    var index = p.start+i;
+    put(list.childNodes[i].firstChild.lastChild, keyChoices(p,index)[editKeys.values[index]]);
+  }
+}
+function changeKey(i, delta) {
+  var p = keyPages[editKeys.page], a = editKeys.values, old = a[i], count = keyChoices(p,i).length;
+  var next = delta ? (old + delta + count) % count : 0;
+  var first = 0, end = a.length;
+  var message = keyHint(p);
+  if (i < end && next) for (var j=first; j<end; j++) {
+    if (j !== i && a[j] === next) { a[j] = old; message = 'Swapped with ' + keyLabel(p,j) + '. Save to apply.'; break; }
+  }
+  a[i] = next;
+  say('keyNote',message);
+  paintKeys();
+}
+press('toKeys',function () { enterKeys(0); });
+press('keyBack',goHome);
+press('keyMore',function () {
+  editKeys.page = (editKeys.page+1)%keyPages.length;
+  showKeys();
+  focusFirst('bind');
+});
+press('keyReset',function () {
+  for (var i=0; i<editKeys.values.length; i++) editKeys.values[i] = i+1;
+  say('keyNote','All 14 defaults restored. Save to apply.');
+  paintKeys();
+});
+press('keySave',function () {
+  var p = keyPages[editKeys.page], raw = packKeys();
+  if (raw === editKeys.original) { goHome(); return; }
+  if (mine) return;
+  order(p.type, {id:editKeys.original+raw,name:'Mod controls'}, goHome);
+});
+
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
 press('usbBack', goHome);
 press('workStop', function () { request('POST', '/do', 'stop 0', function () {}); });
