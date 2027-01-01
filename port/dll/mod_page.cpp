@@ -7,6 +7,7 @@
 #include "../pe/pc_menu.h"
 #include "host_api.h"
 #include "mod_list.h"
+#include "../rt/key_editor.h"
 #include "pad.h"
 #include "vfs.h"
 
@@ -66,8 +67,7 @@ uint32_t pressed() {
     g_before = now;
     return hit;
 }
-bool navigate(bool* failed) {
-    const uint32_t hit = pressed();
+bool navigate(bool* failed, uint32_t hit) {
     const int n = g_list->count;
     if (hit & kPadCircle) return false;
     if (!n) return true;
@@ -153,18 +153,28 @@ void draw(bool failed) {
         else draw_button("X", m.on ? "Turn off" : "Turn on", kLeft);
         if (mods_can_now(m)) draw_button("Square", g_again[g_cursor] ? (m.on ? "Do not reload" : "Not now") : m.on ? "Reload" : "Turn off now", m.usb ? 0.5f : kLeft + 0.13f);
     }
+    draw_button("Triangle", "Controls", .66f);
     draw_button("O", "Back", kRight - host_text_width("Back", 0.025f) - kButtonGap);
 }
 
 void run_page() {
     bool failed = false;
+    bool editing = false;
+    controls::Editor editor;
     g_before = ~0u;
     host_log("[menu] pagina de los mods: abierta");
     for (int away = 0; away < kGone; host_wait(0)) {
         away = host_in_pause() ? 0 : away + 1;
         host_hide_pad(~0u);
-        if (!navigate(&failed)) break;
-        draw(failed);
+        const uint32_t hit = pressed();
+        if (editing && (hit & kPadCircle)) editing = false;
+        else if (editing) editor.step(hit);
+        else if (hit & kPadTriangle) editor.begin(), editing = true;
+        else if (!navigate(&failed, hit)) break;
+        if (editing) {
+            draw_back();
+            editor.draw("Up / Down   Browse all 14 translated shortcuts");
+        } else draw(failed);
     }
     for (int i = 0; i < kGone && host_own_pad(); i++) host_hide_pad(~0u), host_wait(0);
     host_log("[menu] pagina de los mods: cerrada");
